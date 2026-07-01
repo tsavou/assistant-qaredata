@@ -1,15 +1,97 @@
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-/**
- * Send a chat message to the backend AI assistant.
- * @param {string} message  - User's natural-language question
- * @param {string|null} conversationId - Optional thread ID for multi-turn
- * @returns {Promise<{response: string, sources: Array, chart_data: object|null, conversation_id: string}>}
- */
+// --- Auth Helpers ---
+export function getToken() {
+  if (typeof window !== "undefined") {
+    return localStorage.getItem("token");
+  }
+  return null;
+}
+
+export function setToken(token) {
+  if (typeof window !== "undefined") {
+    localStorage.setItem("token", token);
+  }
+}
+
+export function removeToken() {
+  if (typeof window !== "undefined") {
+    localStorage.removeItem("token");
+  }
+}
+
+function getAuthHeaders() {
+  const token = getToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+// --- API Calls ---
+
+export async function getMe() {
+  const res = await fetch(`${API_BASE}/api/auth/me`, {
+    headers: { ...getAuthHeaders() }
+  });
+  if (!res.ok) throw new Error("Not logged in");
+  return res.json();
+}
+
+export async function login(username, password) {
+  const res = await fetch(`${API_BASE}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    let errMsg = "Login failed";
+    if (err.detail) {
+      if (typeof err.detail === "string") {
+        errMsg = err.detail;
+      } else if (Array.isArray(err.detail)) {
+        errMsg = err.detail.map((e) => e.msg || "Erreur inconnue").join(", ");
+      } else {
+        errMsg = JSON.stringify(err.detail);
+      }
+    }
+    throw new Error(errMsg);
+  }
+  const data = await res.json();
+  setToken(data.access_token);
+  return data;
+}
+
+export async function register(username, password) {
+  const res = await fetch(`${API_BASE}/api/auth/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    let errMsg = "Registration failed";
+    if (err.detail) {
+      if (typeof err.detail === "string") {
+        errMsg = err.detail;
+      } else if (Array.isArray(err.detail)) {
+        errMsg = err.detail.map((e) => e.msg || "Erreur inconnue").join(", ");
+      } else {
+        errMsg = JSON.stringify(err.detail);
+      }
+    }
+    throw new Error(errMsg);
+  }
+  const data = await res.json();
+  setToken(data.access_token);
+  return data;
+}
+
 export async function sendChatMessage(message, conversationId = null) {
   const res = await fetch(`${API_BASE}/api/chat`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...getAuthHeaders()
+    },
     body: JSON.stringify({
       message,
       conversation_id: conversationId,
@@ -22,28 +104,31 @@ export async function sendChatMessage(message, conversationId = null) {
   return res.json();
 }
 
-/**
- * Fetch conversation history by ID.
- */
 export async function getConversationHistory(conversationId) {
-  const res = await fetch(`${API_BASE}/api/history/${conversationId}`);
+  const res = await fetch(`${API_BASE}/api/history/${conversationId}`, {
+    headers: { ...getAuthHeaders() }
+  });
   if (!res.ok) throw new Error("Failed to fetch history");
   return res.json();
 }
 
-/**
- * List all conversations.
- */
 export async function listConversations() {
-  const res = await fetch(`${API_BASE}/api/conversations`);
+  const res = await fetch(`${API_BASE}/api/conversations`, {
+    headers: { ...getAuthHeaders() }
+  });
   if (!res.ok) throw new Error("Failed to list conversations");
   return res.json();
 }
 
-/**
- * Health check.
- */
 export async function healthCheck() {
   const res = await fetch(`${API_BASE}/api/health`);
   return res.ok;
+}
+
+export async function getDashboardData() {
+  const res = await fetch(`${API_BASE}/api/dashboard`, {
+    headers: { ...getAuthHeaders() }
+  });
+  if (!res.ok) throw new Error("Failed to fetch dashboard data");
+  return res.json();
 }

@@ -29,14 +29,17 @@ L'Agent LangGraph est équipé de **8 outils spécialisés** lui permettant d'ac
 
 ---
 
-## ✨ Fonctionnalités Bonus Implémentées
+## ✨ Fonctionnalités
 
-Conformément aux consignes, tous les bonus ont été intégrés au projet :
 
-✅ **Frontend Conversationnel** : Une application Next.js permettant de discuter avec l'agent de façon naturelle (Interface Chatbot type ChatGPT).  
-✅ **Historique des Conversations (Stateful)** : Utilisation de `MemorySaver` de LangGraph et des sessions. L'agent se souvient du contexte de la conversation en cours !  
-✅ **Logging Avancé** : Traçabilité complète des actions de l'agent (réflexion, sélection d'outil, appels API, temps de réponse) via `logger` intégré au backend.  
-✅ **Visualisations Riches** : Le backend formate les données MongoDB sous forme de Markdown et de tableaux, offrant une lecture facile des rapports sur le frontend (ex: liste d'interventions en retard affichée proprement).  
+✅ **Authentification utilisateur** : Page de Login/Register sécurisée par JWT. Seuls les utilisateurs connectés accèdent à l'IA.
+✅ **Tableau de Bord de Maintenance** : Une page `Dashboard` dédiée avec des statistiques (KPIs) en temps réel.
+✅ **Synthèse Automatique des Alertes** : Un widget sur le Dashboard remonte automatiquement les urgences absolues (interventions critiques en retard) sans même avoir à parler à l'IA.
+✅ **Visualisation Graphique (Recharts)** : Le Chatbot ET le Dashboard génèrent de vrais graphiques interactifs (camemberts, bar charts) propulsés par la librairie professionnelle `recharts`.
+✅ **Citations des Sources** : Sous chaque réponse, un bouton permet d'afficher les identifiants exacts de la base MongoDB ayant permis à l'IA de répondre.
+✅ **Suggestions Automatiques** : L'IA suggère d'elle-même des actions (ex: "Contactez le prestataire") via son prompt système.
+✅ **Historique (Stateful)** : L'IA se souvient du contexte de la conversation en cours (grâce à `MemorySaver`).
+✅ **Logging & Déploiement** : Backend tracé via un logger interne et architecture Dockerisée.
 
 ---
 

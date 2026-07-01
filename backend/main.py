@@ -45,6 +45,8 @@ logger = logging.getLogger("qaredata")
 # ── In-memory conversation store (Bonus: history) ───────────────────────────
 
 _conversations: dict[str, list[ConversationTurn]] = defaultdict(list)
+_conv_owners: dict[str, str] = {}
+
 
 # ── Lifespan ─────────────────────────────────────────────────────────────────
 
@@ -111,7 +113,17 @@ async def chat(
     authorization: str | None = Header(None),
 ):
     """Send a natural-language question to the QareData AI assistant."""
+    user = _get_current_user(authorization)
     conversation_id = body.conversation_id or str(uuid.uuid4())
+
+    # Check ownership if the conversation already exists
+    if conversation_id in _conv_owners and user:
+        if _conv_owners[conversation_id] != user:
+            raise HTTPException(status_code=403, detail="Forbidden: Not your conversation")
+            
+    # Assign ownership for a new conversation if user is logged in
+    if user and conversation_id not in _conv_owners:
+        _conv_owners[conversation_id] = user
 
     logger.info(f"[{conversation_id}] User: {body.message[:120]}")
 
@@ -149,8 +161,14 @@ async def chat(
 # ── Routes: Conversation History (Bonus) ─────────────────────────────────────
 
 @app.get("/api/history/{conversation_id}", response_model=ConversationHistoryResponse)
-async def get_history(conversation_id: str):
+async def get_history(conversation_id: str, authorization: str | None = Header(None)):
     """Retrieve the full turn-by-turn history for a conversation."""
+    user = _get_current_user(authorization)
+    
+    if conversation_id in _conv_owners and user:
+        if _conv_owners[conversation_id] != user:
+            raise HTTPException(status_code=403, detail="Forbidden: Not your conversation")
+
     turns = _conversations.get(conversation_id)
     if turns is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
@@ -158,15 +176,31 @@ async def get_history(conversation_id: str):
 
 
 @app.get("/api/conversations")
-async def list_conversations():
-    """List all conversation IDs with their turn count."""
+async def list_conversations(authorization: str | None = Header(None)):
+    """List all conversation IDs with their turn count for the current user."""
+    user = _get_current_user(authorization)
+    
+    # Filter by user if logged in, else return empty list (since all should be auth'd ideally)
+    if not user:
+        return []
+
     return [
         {"conversation_id": cid, "turns": len(turns), "last_updated": turns[-1].timestamp.isoformat() if turns else None}
         for cid, turns in _conversations.items()
+        if _conv_owners.get(cid) == user
     ]
 
 
 # ── Routes: Auth (Bonus) ────────────────────────────────────────────────────
+
+@app.get("/api/auth/me")
+async def get_me(authorization: str | None = Header(None)):
+    """Return the username of the currently authenticated user."""
+    user = _get_current_user(authorization)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    return {"username": user}
+
 
 @app.post("/api/auth/register", response_model=TokenResponse)
 async def register(body: RegisterRequest):
@@ -182,6 +216,75 @@ async def login(body: LoginRequest):
     if not token:
         raise HTTPException(status_code=401, detail="Invalid credentials")
     return TokenResponse(access_token=token)
+
+
+# ── Routes: Dashboard (Bonus) ────────────────────────────────────────────────
+
+@app.get("/api/dashboard")
+async def dashboard_data(authorization: str | None = Header(None)):
+    """Fetch dashboard KPIs and critical alerts."""
+    # Basic auth check
+    if authorization:
+        _get_current_user(authorization)
+        
+    try:
+        db = Database.get_db()
+        
+        # Total buildings (copropriétés)
+        buildings_count = db["datasets"].count_documents({"name": {"$regex": "copropri", "$options": "i"}})
+        
+        # Total equipments (assets)
+        equipments_count = db["assets"].count_documents({})
+        
+        # Overdue maintenances (find where status is "en retard" or dueDate < now)
+        now = datetime.utcnow()
+        overdue_interventions = db["interventions"].count_documents({
+            "status": {"$in": ["planifié", "en retard", "Planifié", "En retard", "A faire"]},
+            "date": {"$lt": now}
+        })
+        
+        # Fetch 5 most critical alerts
+        cursor = db["interventions"].aggregate([
+            {"$match": {"status": {"$in": ["planifié", "en retard", "Planifié", "En retard", "A faire"]}, "date": {"$lt": now}}},
+            {"$lookup": {
+                "from": "assets",
+                "localField": "assetId",
+                "foreignField": "shortUid",
+                "as": "equipment"
+            }},
+            {"$unwind": {"path": "$equipment", "preserveNullAndEmptyArrays": True}},
+            {"$sort": {"date": 1}},
+            {"$limit": 5}
+        ])
+        
+        alerts = []
+        for doc in cursor:
+            eq_name = "Équipement inconnu"
+            if "equipment" in doc and doc["equipment"]:
+                # Try to extract name from properties
+                props = doc["equipment"].get("properties", [])
+                for p in props:
+                    if p.get("dataName") == "Nom / Identifiant":
+                        eq_name = p.get("value", eq_name)
+                        break
+
+            alerts.append({
+                "type": "Critique",
+                "message": f"Retard: {doc.get('label', 'Intervention')} sur {eq_name}",
+                "date": doc.get("date").isoformat() if doc.get("date") else None
+            })
+            
+        return {
+            "kpis": {
+                "buildings": buildings_count,
+                "equipments": equipments_count,
+                "overdue": overdue_interventions
+            },
+            "alerts": alerts
+        }
+    except Exception as e:
+        logger.exception("Dashboard error")
+        raise HTTPException(status_code=500, detail="Could not load dashboard data")
 
 
 # ── Health ───────────────────────────────────────────────────────────────────

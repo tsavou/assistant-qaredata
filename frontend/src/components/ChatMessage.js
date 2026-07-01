@@ -108,70 +108,82 @@ export default function ChatMessage({ role, content, sources, chartData, timesta
   );
 }
 
+import { PieChart, Pie, Cell, Tooltip as RechartsTooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts";
+
 /**
- * Simple bar/pie chart rendered with pure CSS.
+ * Chart rendered with Recharts.
  */
 function ChartDisplay({ data }) {
   if (!data) return null;
   const { chart_type, title, labels = [], values = [] } = data;
-  const maxVal = Math.max(...values, 1);
+
+  if (labels.length === 0 || values.length === 0) return null;
+
+  // Format data for recharts
+  const chartData = labels.map((label, i) => ({
+    name: label,
+    value: values[i]
+  }));
+
+  const COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#3b82f6', '#8b5cf6'];
+
+  const CustomTooltip = ({ active, payload, label }) => {
+    if (active && payload && payload.length) {
+      return (
+        <div style={{ background: "var(--bg-card)", border: "1px solid var(--border)", padding: "10px", borderRadius: "8px" }}>
+          <p style={{ margin: 0, color: "var(--text-secondary)" }}>{payload[0].name || label}</p>
+          <p style={{ margin: 0, color: "var(--text-primary)", fontWeight: "bold" }}>{payload[0].value}</p>
+        </div>
+      );
+    }
+    return null;
+  };
 
   if (chart_type === "bar" || !chart_type) {
     return (
-      <div className="chart-container">
+      <div className="chart-container" style={{ height: 350 }}>
         {title && <div className="chart-title">{title}</div>}
-        <div className="chart-bar-group">
-          {labels.map((label, i) => (
-            <div key={i} className="chart-bar-row">
-              <span className="chart-bar-label" title={label}>{label}</span>
-              <div className="chart-bar-track">
-                <div
-                  className={`chart-bar-fill color-${i % 6}`}
-                  style={{ width: `${(values[i] / maxVal) * 100}%` }}
-                >
-                  {values[i]}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
+        <ResponsiveContainer width="100%" height="85%">
+          <BarChart data={chartData} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" horizontal={false} />
+            <XAxis type="number" stroke="var(--text-muted)" />
+            <YAxis dataKey="name" type="category" width={100} stroke="var(--text-muted)" tick={{fill: "var(--text-secondary)", fontSize: 12}} />
+            <RechartsTooltip content={<CustomTooltip />} />
+            <Bar dataKey="value" radius={[0, 4, 4, 0]}>
+              {chartData.map((entry, index) => (
+                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+              ))}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
       </div>
     );
   }
 
   if (chart_type === "pie") {
-    const total = values.reduce((a, b) => a + b, 0) || 1;
-    const colors = ["#6366f1", "#10b981", "#f59e0b", "#ef4444", "#3b82f6", "#8b5cf6"];
-    let cumulative = 0;
-    const segments = values.map((v, i) => {
-      const start = cumulative;
-      cumulative += (v / total) * 360;
-      return { start, end: cumulative, color: colors[i % colors.length] };
-    });
-    const conicGradient = segments
-      .map((s) => `${s.color} ${s.start}deg ${s.end}deg`)
-      .join(", ");
-
     return (
-      <div className="chart-container">
+      <div className="chart-container" style={{ height: 350 }}>
         {title && <div className="chart-title">{title}</div>}
-        <div className="chart-pie-container">
-          <div
-            className="chart-pie"
-            style={{ background: `conic-gradient(${conicGradient})` }}
-          />
-          <div className="chart-legend">
-            {labels.map((label, i) => (
-              <div key={i} className="chart-legend-item">
-                <span
-                  className="chart-legend-dot"
-                  style={{ background: colors[i % colors.length] }}
-                />
-                {label}: {values[i]} ({Math.round((values[i] / total) * 100)}%)
-              </div>
-            ))}
-          </div>
-        </div>
+        <ResponsiveContainer width="100%" height="85%">
+          <PieChart>
+            <Pie
+              data={chartData}
+              cx="50%"
+              cy="50%"
+              innerRadius={60}
+              outerRadius={100}
+              paddingAngle={5}
+              dataKey="value"
+              label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+              labelLine={{ stroke: "var(--text-muted)" }}
+            >
+              {chartData.map((entry, index) => (
+                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+              ))}
+            </Pie>
+            <RechartsTooltip content={<CustomTooltip />} />
+          </PieChart>
+        </ResponsiveContainer>
       </div>
     );
   }

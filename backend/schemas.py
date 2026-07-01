@@ -43,7 +43,7 @@ class ChatResponse(BaseModel):
 
 class RegisterRequest(BaseModel):
     username: str = Field(..., min_length=3)
-    password: str = Field(..., min_length=6)
+    password: str = Field(..., min_length=6, max_length=71)
 
 
 class LoginRequest(BaseModel):

@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
 import ChatInput from "@/components/ChatInput";
 import ChatMessage from "@/components/ChatMessage";
-import { sendChatMessage } from "@/lib/api";
+import { sendChatMessage, getToken, listConversations, getConversationHistory } from "@/lib/api";
 
 const SUGGESTED_QUESTIONS = [
   {
@@ -34,12 +35,55 @@ const SUGGESTED_QUESTIONS = [
 ];
 
 export default function ChatPage() {
+  const router = useRouter();
   // ── State ────────────────────────────────────────────────────────
   const [conversations, setConversations] = useState([]);
   const [activeConvId, setActiveConvId] = useState(null);
   const [messages, setMessages] = useState({}); // { convId: [msg, …] }
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef(null);
+
+  // Auth Check & Load Conversations
+  useEffect(() => {
+    if (!getToken()) {
+      router.push("/login");
+    } else {
+      listConversations()
+        .then((data) => {
+          const sorted = data.sort((a, b) => {
+            const dateA = a.last_updated ? new Date(a.last_updated).getTime() : 0;
+            const dateB = b.last_updated ? new Date(b.last_updated).getTime() : 0;
+            return dateB - dateA;
+          });
+          const formatted = sorted.map((c) => ({
+            id: c.conversation_id,
+            title: `Conversation ${c.conversation_id.slice(0, 6)}`
+          }));
+          setConversations(formatted);
+        })
+        .catch((err) => console.error("Failed to load conversations", err));
+    }
+  }, [router]);
+
+  // Load conversation history when a conversation is selected
+  useEffect(() => {
+    if (activeConvId && !messages[activeConvId]) {
+      setIsLoading(true);
+      getConversationHistory(activeConvId)
+        .then((data) => {
+          setMessages((prev) => ({
+            ...prev,
+            [activeConvId]: data.turns.map(turn => ({
+              role: turn.role,
+              content: turn.content,
+              timestamp: turn.timestamp,
+            })),
+          }));
+        })
+        .catch((err) => console.error("Failed to load history", err))
+        .finally(() => setIsLoading(false));
+    }
+  }, [activeConvId, messages]);
 
   // Scroll to bottom when messages change
   useEffect(() => {
@@ -48,7 +92,9 @@ export default function ChatPage() {
 
   // ── Helpers ──────────────────────────────────────────────────────
 
-  const activeMessages = activeConvId ? messages[activeConvId] || [] : [];
+  const activeMessages = activeConvId 
+    ? messages[activeConvId] || [] 
+    : messages["__pending__"] || [];
 
   const startNewChat = useCallback(() => {
     setActiveConvId(null);
