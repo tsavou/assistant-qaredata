@@ -104,6 +104,56 @@ export async function sendChatMessage(message, conversationId = null) {
   return res.json();
 }
 
+export async function streamChatMessage(message, conversationId, onEvent, onError) {
+  try {
+    const res = await fetch(`${API_BASE}/api/chat`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...getAuthHeaders()
+      },
+      body: JSON.stringify({
+        message,
+        conversation_id: conversationId,
+      }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `API error ${res.status}`);
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let buffer = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n\n");
+      buffer = lines.pop() || ""; // Keep the incomplete line in the buffer
+
+      for (const line of lines) {
+        if (line.startsWith("data: ")) {
+          let data;
+          try {
+            const dataStr = line.substring(6);
+            data = JSON.parse(dataStr);
+          } catch (e) {
+            console.error("Error parsing SSE JSON:", e, line);
+            continue;
+          }
+          onEvent(data);
+        }
+      }
+    }
+  } catch (err) {
+    onError(err);
+  }
+}
+
 export async function getConversationHistory(conversationId) {
   const res = await fetch(`${API_BASE}/api/history/${conversationId}`, {
     headers: { ...getAuthHeaders() }

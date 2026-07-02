@@ -18,7 +18,9 @@ from datetime import datetime
 
 from fastapi import FastAPI, HTTPException, Header, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from langchain_core.messages import HumanMessage
+import json
 
 from agent import agent, extract_response
 from auth import authenticate_user, decode_token, register_user
@@ -107,12 +109,12 @@ def _get_current_user(authorization: str | None) -> str | None:
 
 # ── Routes: Chat ─────────────────────────────────────────────────────────────
 
-@app.post("/api/chat", response_model=ChatResponse)
+@app.post("/api/chat")
 async def chat(
     body: ChatRequest,
     authorization: str | None = Header(None),
 ):
-    """Send a natural-language question to the QareData AI assistant."""
+    """Send a natural-language question to the QareData AI assistant (Streaming)."""
     user = _get_current_user(authorization)
     conversation_id = body.conversation_id or str(uuid.uuid4())
 
@@ -132,30 +134,63 @@ async def chat(
         ConversationTurn(role="user", content=body.message, timestamp=datetime.utcnow())
     )
 
-    try:
-        result = agent.invoke(
-            {"messages": [HumanMessage(content=body.message)]},
-            config={"configurable": {"thread_id": conversation_id}},
-        )
-    except Exception as exc:
-        logger.exception(f"[{conversation_id}] Agent error")
-        raise HTTPException(status_code=500, detail=str(exc))
+    async def event_generator():
+        try:
+            # Yield the conversation_id immediately so frontend knows it
+            yield f"data: {json.dumps({'type': 'init', 'conversation_id': conversation_id})}\n\n"
+            
+            final_text = ""
+            sources = []
+            
+            # Use LangChain astream_events v2 to get fine-grained events (tools + text chunks)
+            async for event in agent.astream_events(
+                {"messages": [HumanMessage(content=body.message)]},
+                config={"configurable": {"thread_id": conversation_id}},
+                version="v2"
+            ):
+                kind = event["event"]
+                
+                # 1. Tool Call Start
+                if kind == "on_tool_start":
+                    yield f"data: {json.dumps({'type': 'tool_start', 'tool': event['name']})}\n\n"
+                    
+                # 2. Tool Call End
+                elif kind == "on_tool_end":
+                    # Capture source citation for later
+                    preview = str(event['data'].get('output'))[:300]
+                    sources.append({"tool": event['name'], "data_preview": preview + "…"})
+                    yield f"data: {json.dumps({'type': 'tool_end', 'tool': event['name']})}\n\n"
+                
+                # 3. Chat Model Streaming Text
+                elif kind == "on_chat_model_stream":
+                    chunk = event["data"]["chunk"]
+                    if getattr(chunk, "content", None) and isinstance(chunk.content, str):
+                        final_text += chunk.content
+                        yield f"data: {json.dumps({'type': 'chunk', 'content': chunk.content})}\n\n"
 
-    parsed = extract_response(result)
+            # After stream completes, parse chart data if any
+            from agent import _extract_chart_data
+            chart_data = _extract_chart_data(final_text)
+            
+            # Send the final 'done' event with sources and chart
+            final_payload = {
+                "type": "done",
+                "sources": sources,
+                "chart_data": chart_data
+            }
+            yield f"data: {json.dumps(final_payload)}\n\n"
+            
+            # Store assistant turn in history
+            _conversations[conversation_id].append(
+                ConversationTurn(role="assistant", content=final_text, timestamp=datetime.utcnow())
+            )
+            logger.info(f"[{conversation_id}] Assistant finished streaming.")
+            
+        except Exception as exc:
+            logger.exception(f"[{conversation_id}] Streaming error")
+            yield f"data: {json.dumps({'type': 'error', 'message': str(exc)})}\n\n"
 
-    # Store assistant turn
-    _conversations[conversation_id].append(
-        ConversationTurn(role="assistant", content=parsed["response"], timestamp=datetime.utcnow())
-    )
-
-    logger.info(f"[{conversation_id}] Assistant responded ({len(parsed['sources'])} tool calls)")
-
-    return ChatResponse(
-        response=parsed["response"],
-        sources=[SourceCitation(**s) for s in parsed["sources"]],
-        chart_data=parsed.get("chart_data"),
-        conversation_id=conversation_id,
-    )
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 
 # ── Routes: Conversation History (Bonus) ─────────────────────────────────────

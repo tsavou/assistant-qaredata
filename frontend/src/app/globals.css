@@ -389,6 +389,65 @@ a:hover { color: var(--accent); }
   border: 1px solid rgba(245, 158, 11, 0.25);
 }
 
+/* ── Tools Accordion ─────────────────────────────────────────────────────── */
+.tools-accordion {
+  margin-bottom: 0.75rem;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.tools-toggle {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  padding: 0.6rem 0.8rem;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: background var(--transition-fast);
+}
+.tools-toggle:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.tools-spinner {
+  display: inline-block;
+  animation: spin 3s linear infinite;
+}
+@keyframes spin { 100% { transform: rotate(360deg); } }
+
+.tools-list {
+  padding: 0 0.8rem 0.6rem 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.tool-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.tool-item.running {
+  color: var(--text-accent);
+}
+.tool-item.done {
+  color: var(--success);
+}
+.tool-icon {
+  font-size: 0.8rem;
+}
+.tool-item.running .tool-icon {
+  animation: spin 1s linear infinite;
+}
+
 /* ── Typing indicator ──────────────────────────────────────────────────── */
 .typing-indicator {
   display: flex;
@@ -419,6 +478,51 @@ a:hover { color: var(--accent); }
 @keyframes typing-bounce {
   0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
   30% { transform: translateY(-6px); opacity: 1; }
+}
+
+.typing-dots-inline {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0.5rem 0.2rem;
+}
+.typing-dots-inline span {
+  width: 6px;
+  height: 6px;
+  background: var(--text-muted);
+  border-radius: 50%;
+  animation: typing-bounce 1.4s ease-in-out infinite;
+}
+.typing-dots-inline span:nth-child(2) { animation-delay: 0.2s; }
+.typing-dots-inline span:nth-child(3) { animation-delay: 0.4s; }
+
+/* ── Error Details ─────────────────────────────────────────────────────── */
+.error-details {
+  margin-top: 0.75rem;
+  font-size: 0.75rem;
+  background: rgba(239, 68, 68, 0.05);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.error-details summary {
+  cursor: pointer;
+  padding: 0.4rem 0.6rem;
+  color: #f87171;
+  font-weight: 500;
+  outline: none;
+}
+.error-details summary:hover {
+  background: rgba(239, 68, 68, 0.1);
+}
+.error-details pre {
+  padding: 0.6rem;
+  margin: 0;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  word-break: break-all;
+  border-top: 1px solid rgba(239, 68, 68, 0.2);
+  background: rgba(0, 0, 0, 0.2);
 }
 
 /* ── Welcome Screen ────────────────────────────────────────────────────── */
@@ -951,5 +1055,36 @@ a:hover { color: var(--accent); }
 .alert-widget-item p {
   color: var(--text-secondary);
   font-size: 0.85rem;
+}
+
+/* ── Markdown Rendering (Tables, etc.) ─────────────────────────────────── */
+.markdown-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.85rem;
+  background: rgba(0, 0, 0, 0.15);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.markdown-body th {
+  background: rgba(99, 102, 241, 0.15);
+  color: var(--text-primary);
+  font-weight: 600;
+  text-align: left;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border-accent);
+}
+.markdown-body td {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+.markdown-body tr:last-child td {
+  border-bottom: none;
+}
+.markdown-body tr:hover td {
+  background: var(--bg-glass-hover);
+  color: var(--text-primary);
 }
 

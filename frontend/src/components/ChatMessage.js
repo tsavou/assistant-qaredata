@@ -1,55 +1,40 @@
 "use client";
 
 import { useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import rehypeRaw from "rehype-raw";
 
 /**
  * Renders a single chat message (user or assistant) with optional source citations.
  */
-export default function ChatMessage({ role, content, sources, chartData, timestamp }) {
+export default function ChatMessage({ role, content, sources, chartData, timestamp, tools_in_progress, errorDetails, isTyping }) {
   const [showSources, setShowSources] = useState(false);
+  const [showTools, setShowTools] = useState(true);
 
-  // Simple markdown-like rendering (bold, lists, line breaks)
+  // Markdown rendering
   const renderContent = (text) => {
     if (!text) return null;
 
     // Remove chart blocks from display text
-    const cleanedText = text.replace(/```chart\s*\n?[\s\S]*?\n?```/g, "").trim();
+    let cleanedText = text.replace(/```chart\s*\n?[\s\S]*?\n?```/g, "").trim();
+    cleanedText = formatInline(cleanedText);
 
-    // Split by double newlines for paragraphs
-    const paragraphs = cleanedText.split(/\n{2,}/);
-
-    return paragraphs.map((para, i) => {
-      // Check if it's a list
-      const lines = para.split("\n");
-      const isList = lines.every(
-        (l) => l.trim().startsWith("- ") || l.trim().startsWith("• ") || /^\d+[\.\)]\s/.test(l.trim()) || l.trim() === ""
-      );
-
-      if (isList) {
-        const items = lines.filter(
-          (l) => l.trim().startsWith("- ") || l.trim().startsWith("• ") || /^\d+[\.\)]\s/.test(l.trim())
-        );
-        return (
-          <ul key={i}>
-            {items.map((item, j) => (
-              <li key={j} dangerouslySetInnerHTML={{ __html: formatInline(item.replace(/^[-•]\s*/, "").replace(/^\d+[\.\)]\s*/, "")) }} />
-            ))}
-          </ul>
-        );
-      }
-
-      // Regular paragraph
-      return (
-        <p key={i} dangerouslySetInnerHTML={{ __html: formatInline(para.replace(/\n/g, "<br/>")) }} />
-      );
-    });
+    return (
+      <div className="markdown-body">
+        <ReactMarkdown 
+          remarkPlugins={[remarkGfm]} 
+          rehypePlugins={[rehypeRaw]}
+        >
+          {cleanedText}
+        </ReactMarkdown>
+      </div>
+    );
   };
 
-  // Inline formatting: **bold**, `code`, 🔴/🟢 badges
+  // Inline formatting for custom badges
   const formatInline = (text) => {
     return text
-      .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
-      .replace(/`(.*?)`/g, "<code>$1</code>")
       .replace(
         /🔴\s*(EN RETARD[^<\n]*)/g,
         '<span class="alert-badge danger">🔴 $1</span>'
@@ -75,7 +60,46 @@ export default function ChatMessage({ role, content, sources, chartData, timesta
       </div>
       <div>
         <div className="message-bubble">
+          {/* Tools in progress accordion */}
+          {tools_in_progress && tools_in_progress.length > 0 && (
+            <div className="tools-accordion">
+              <button 
+                className="tools-toggle"
+                onClick={() => setShowTools(!showTools)}
+              >
+                <span className="tools-spinner">⚙️</span> L'IA réfléchit... {showTools ? "▲" : "▼"}
+              </button>
+              {showTools && (
+                <div className="tools-list">
+                  {tools_in_progress.map((t, idx) => (
+                    <div key={idx} className={`tool-item ${t.status}`}>
+                      <span className="tool-icon">{t.status === 'running' ? '🔄' : '✅'}</span>
+                      <span className="tool-name">Appel de l'outil : <code>{t.name}</code></span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {renderContent(content)}
+          
+          {/* Typing indicator BEFORE content starts */}
+          {isTyping && !content && (
+            <div className="typing-dots-inline">
+              <span />
+              <span />
+              <span />
+            </div>
+          )}
+
+          {/* Error Details */}
+          {errorDetails && (
+            <details className="error-details">
+              <summary>Détails de l'erreur</summary>
+              <pre>{errorDetails}</pre>
+            </details>
+          )}
 
           {/* Chart visualization */}
           {chartData && <ChartDisplay data={chartData} />}

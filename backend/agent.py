@@ -58,9 +58,9 @@ _google_api_key = os.getenv("GOOGLE_API_KEY")
 if not _openrouter_api_key and not _google_api_key:
     logger.warning("No API keys found. The agent will fail at runtime.")
 
-# Primary LLM: OpenRouter (Llama 3.3 70B Free)
+# Primary LLM: OpenRouter (Nemotron Free)
 primary_llm = ChatOpenAI(
-    model="meta-llama/llama-3.3-70b-instruct:free",
+    model="nvidia/nemotron-3-nano-30b-a3b:free",
     api_key=_openrouter_api_key or "sk-or-dummy",
     base_url="https://openrouter.ai/api/v1",
     max_tokens=4096,
