@@ -7,7 +7,7 @@ Cet assistant est propulsé par une architecture **Agent ReAct** (avec LangGraph
 ## 🌟 Architecture & Technologies
 
 - **Backend** : FastAPI (Python) - *API robuste et asynchrone*
-- **Intelligence Artificielle** : LangGraph & LangChain avec Google Gemini (`gemini-2.5-flash-lite`)
+- **Intelligence Artificielle** : LangGraph & LangChain avec OpenRouter (ex: `Llama-3.3-70B`) en modèle principal, et Google Gemini (`gemini-2.5-flash-lite`) en fallback.
 - **Modèle de Données** : Base de données MongoDB (Staging) - *Interrogée en temps réel via des pipelines d'agrégation Mongoose optimisés*
 - **Frontend** : Next.js (React) - *Interface de chat moderne et fluide*
 - **Déploiement** : Docker / Docker Compose
@@ -16,16 +16,16 @@ Cet assistant est propulsé par une architecture **Agent ReAct** (avec LangGraph
 
 ## 🛠️ Outils de l'Agent (Tools)
 
-L'Agent LangGraph est équipé de **8 outils spécialisés** lui permettant d'accomplir les 5 cas d'usages obligatoires du projet avec précision :
+L'Agent LangGraph est équipé de **8 outils spécialisés** lui permettant d'accomplir les cas d'usages du projet avec précision :
 
-1. `check_overdue_maintenance` : Trouve les interventions en retard, filtrable par copropriété.
-2. `get_equipment_for_building` : Récupère la liste et le statut de tous les équipements d'une copropriété donnée.
-3. `get_building_info` : Recherche une copropriété par son nom avec recherche floue (RegEx).
-4. `get_all_buildings` : Liste l'ensemble des copropriétés gérées (Portefeuille).
-5. `find_equipment_without_recent_intervention` : Identifie les équipements sans maintenance depuis X jours.
-6. `get_upcoming_interventions` : Anticipe les interventions prévues (sur une période donnée).
-7. `get_maintenance_history` : Retrace l'historique complet des interventions pour un équipement spécifique.
-8. `search_maintenance_by_type` : Filtre les interventions par type (ex: incendie, nettoyage, ascenseur).
+1. `list_buildings` : Liste toutes les copropriétés et sites disponibles dans la base de données.
+2. `get_equipment_for_building` : Récupère tous les équipements (assets) rattachés à une copropriété.
+3. `get_interventions` : Récupère l'historique des interventions (filtrable par bâtiment, équipement ou statut).
+4. `check_overdue_maintenance` : Vérifie les maintenances en retard (pour un bâtiment ou tout le portefeuille).
+5. `get_service_providers` : Récupère les prestataires de maintenance associés aux équipements.
+6. `get_maintenance_summary` : Génère un résumé complet de l'état de maintenance d'un bâtiment (KPIs).
+7. `find_equipment_without_recent_intervention` : Identifie les équipements sans maintenance depuis X jours.
+8. `get_upcoming_interventions` : Liste les interventions prévues dans les X prochains jours.
 
 ---
 
@@ -45,12 +45,49 @@ L'Agent LangGraph est équipé de **8 outils spécialisés** lui permettant d'ac
 
 ## 🚀 Démarrage Rapide
 
-### Pré-requis
+Le projet est entièrement conteneurisé. La façon la plus simple de le lancer est d'utiliser Docker Compose.
+
+### Déploiement avec Docker (Recommandé)
+
+**Pré-requis :**
+- Docker et Docker Compose installés sur votre machine.
+- Une clé API OpenRouter (et/ou une clé API Google Gemini en fallback)
+
+**Étapes :**
+1. Clonez le dépôt et naviguez dans le dossier `qaredata-assistant`.
+2. Créez un fichier `.env` dans le dossier `backend` avec vos clés :
+```bash
+echo "OPENROUTER_API_KEY=votre_cle_openrouter" > backend/.env
+echo "GOOGLE_API_KEY=votre_cle_gemini_optionnelle" >> backend/.env
+echo "MONGODB_URI=votre_uri_mongodb" >> backend/.env
+```
+*(Note : en production, utilisez l'URI MongoDB fournie pour le projet)*
+
+3. Lancez les conteneurs avec Docker Compose à la racine du projet :
+```bash
+docker-compose up --build -d
+```
+
+- **Frontend (Next.js)** : Accessible sur [http://localhost:3000](http://localhost:3000)
+- **Backend (FastAPI)** : Accessible sur [http://localhost:8000](http://localhost:8000)
+
+Pour arrêter les conteneurs :
+```bash
+docker-compose down
+```
+
+---
+
+### Déploiement Manuel (Développement)
+
+<details>
+<summary>Cliquez ici pour voir les instructions d'installation manuelle</summary>
+
+**Pré-requis :**
 - Node.js 18+
 - Python 3.9+
-- Une clé API Google (Gemini API)
 
-### 1. Backend (FastAPI)
+#### 1. Backend (FastAPI)
 
 ```bash
 cd backend
@@ -59,7 +96,8 @@ source venv/bin/activate
 pip install -r requirements.txt
 
 # Créer le fichier .env
-echo "GOOGLE_API_KEY=votre_cle_api" > .env
+echo "OPENROUTER_API_KEY=votre_cle_openrouter" > .env
+echo "GOOGLE_API_KEY=votre_cle_gemini_optionnelle" >> .env
 echo "MONGODB_URI=mongodb://QareData2026:.....@XX.XX.XX.XX:XXXX/" >> .env
 
 # Lancer le serveur
@@ -67,7 +105,7 @@ uvicorn main:app --reload --port 8000
 ```
 *(Le backend tournera sur http://localhost:8000)*
 
-### 2. Frontend (Next.js)
+#### 2. Frontend (Next.js)
 
 ```bash
 cd frontend
@@ -75,6 +113,8 @@ npm install
 npm run dev
 ```
 *(Le frontend tournera sur http://localhost:3000)*
+
+</details>
 
 ---
 

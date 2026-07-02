@@ -14,6 +14,7 @@ import logging
 from dotenv import load_dotenv
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.prebuilt import create_react_agent
 
@@ -51,16 +52,29 @@ Tu as accès à une base MongoDB contenant :
 
 # ── LLM ──────────────────────────────────────────────────────────────────────
 
-_api_key = os.getenv("GOOGLE_API_KEY")
-if not _api_key or _api_key == "your_google_api_key_here":
-    logger.warning("GOOGLE_API_KEY is not set – the agent will fail at runtime.")
+_openrouter_api_key = os.getenv("OPENROUTER_API_KEY")
+_google_api_key = os.getenv("GOOGLE_API_KEY")
 
-llm = ChatGoogleGenerativeAI(
+if not _openrouter_api_key and not _google_api_key:
+    logger.warning("No API keys found. The agent will fail at runtime.")
+
+# Primary LLM: OpenRouter (e.g. Llama 3 70B Free or Gemini Flash)
+primary_llm = ChatOpenAI(
+    model="meta-llama/llama-3.3-70b-instruct:free",
+    api_key=_openrouter_api_key or "sk-or-dummy",
+    base_url="https://openrouter.ai/api/v1",
+    max_tokens=4096,
+)
+
+# Fallback LLM: Google Native
+fallback_llm = ChatGoogleGenerativeAI(
     model="gemini-2.5-flash-lite",
-    google_api_key=_api_key,
-    temperature=0.3,
+    google_api_key=_google_api_key or "dummy",
     max_output_tokens=4096,
 )
+
+# Bind fallback mechanism
+llm = primary_llm.with_fallbacks([fallback_llm])
 
 # ── Agent ────────────────────────────────────────────────────────────────────
 
