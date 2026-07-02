@@ -51,8 +51,8 @@ def test_all():
         except Exception as e:
             print(f"❌ Erreur de requête : {e}\n")
         
-        # Pause to avoid rate limits
-        time.sleep(2)
+        # Pause to avoid rate limits on free tiers (Gemini / OpenRouter)
+        time.sleep(20)
 
 if __name__ == "__main__":
     test_all()

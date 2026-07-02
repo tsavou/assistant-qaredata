@@ -185,7 +185,12 @@ async def list_conversations(authorization: str | None = Header(None)):
         return []
 
     return [
-        {"conversation_id": cid, "turns": len(turns), "last_updated": turns[-1].timestamp.isoformat() if turns else None}
+        {
+            "conversation_id": cid,
+            "title": turns[0].content[:40] + ("..." if len(turns[0].content) > 40 else "") if turns else f"Conversation {cid[:6]}",
+            "turns": len(turns),
+            "last_updated": turns[-1].timestamp.isoformat() if turns else None
+        }
         for cid, turns in _conversations.items()
         if _conv_owners.get(cid) == user
     ]

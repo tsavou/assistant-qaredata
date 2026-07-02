@@ -57,7 +57,7 @@ export default function ChatPage() {
           });
           const formatted = sorted.map((c) => ({
             id: c.conversation_id,
-            title: `Conversation ${c.conversation_id.slice(0, 6)}`
+            title: c.title || `Conversation ${c.conversation_id.slice(0, 6)}`
           }));
           setConversations(formatted);
         })
@@ -92,8 +92,8 @@ export default function ChatPage() {
 
   // ── Helpers ──────────────────────────────────────────────────────
 
-  const activeMessages = activeConvId 
-    ? messages[activeConvId] || [] 
+  const activeMessages = activeConvId
+    ? messages[activeConvId] || []
     : messages["__pending__"] || [];
 
   const startNewChat = useCallback(() => {
@@ -208,7 +208,7 @@ export default function ChatPage() {
           <h1 className="chat-header-title">
             {activeConvId
               ? conversations.find((c) => c.id === activeConvId)?.title ||
-                "Conversation"
+              "Conversation"
               : "Nouvelle conversation"}
           </h1>
           <div className="chat-header-status">

@@ -23,7 +23,7 @@ export default function Sidebar({
     const token = getToken();
     setIsAuthenticated(!!token);
     if (token) {
-      getMe().then((data) => setUsername(data.username)).catch(() => {});
+      getMe().then((data) => setUsername(data.username)).catch(() => { });
     }
   }, []);
 
@@ -45,14 +45,14 @@ export default function Sidebar({
 
       {/* Navigation */}
       <div className="sidebar-nav" style={{ padding: "1rem", display: "flex", gap: "0.5rem" }}>
-        <Link 
-          href="/" 
+        <Link
+          href="/"
           style={{ flex: 1, textAlign: "center", padding: "0.5rem", borderRadius: "8px", background: pathname === "/" ? "rgba(255,255,255,0.1)" : "transparent", color: pathname === "/" ? "white" : "var(--text-muted)" }}
         >
           💬 Chat
         </Link>
-        <Link 
-          href="/dashboard" 
+        <Link
+          href="/dashboard"
           style={{ flex: 1, textAlign: "center", padding: "0.5rem", borderRadius: "8px", background: pathname === "/dashboard" ? "rgba(255,255,255,0.1)" : "transparent", color: pathname === "/dashboard" ? "white" : "var(--text-muted)" }}
         >
           📊 Dashboard
