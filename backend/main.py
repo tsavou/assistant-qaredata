@@ -156,10 +156,40 @@ async def chat(
                     
                 # 2. Tool Call End
                 elif kind == "on_tool_end":
-                    # Capture source citation for later
-                    preview = str(event['data'].get('output'))[:300]
-                    sources.append({"tool": event['name'], "data_preview": preview + "…"})
-                    yield f"data: {json.dumps({'type': 'tool_end', 'tool': event['name']})}\n\n"
+                    tool_name = event['name']
+                    raw_output = str(event['data'].get('output', ''))
+                    
+                    # Vulgarize tool name
+                    titles = {
+                        "list_buildings": "Consultation des bâtiments",
+                        "get_equipment_for_building": "Recherche des équipements",
+                        "get_interventions": "Historique des interventions",
+                        "check_overdue_maintenance": "Vérification des retards",
+                        "get_service_providers": "Annuaire des prestataires",
+                        "get_maintenance_summary": "Résumé de maintenance",
+                        "find_equipment_without_recent_intervention": "Recherche d'équipements non entretenus",
+                        "get_upcoming_interventions": "Interventions prévues",
+                    }
+                    nice_name = titles.get(tool_name, tool_name)
+                    
+                    # Vulgarize output preview
+                    try:
+                        import json as _json
+                        parsed = _json.loads(raw_output)
+                        if isinstance(parsed, list):
+                            nice_preview = f"{len(parsed)} résultat(s) récupéré(s) depuis la base de données."
+                        elif isinstance(parsed, dict):
+                            nice_preview = "Données récupérées avec succès."
+                        else:
+                            nice_preview = str(parsed)[:150]
+                    except Exception:
+                        if raw_output and "Aucun" in raw_output:
+                            nice_preview = raw_output
+                        else:
+                            nice_preview = "Recherche effectuée dans la base."
+                            
+                    sources.append({"tool": nice_name, "data_preview": nice_preview})
+                    yield f"data: {json.dumps({'type': 'tool_end', 'tool': tool_name})}\n\n"
                 
                 # 3. Chat Model Streaming Text
                 elif kind == "on_chat_model_stream":

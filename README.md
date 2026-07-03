@@ -36,7 +36,9 @@ L'Agent LangGraph est équipé de **8 outils spécialisés** lui permettant d'ac
 ✅ **Tableau de Bord de Maintenance** : Une page `Dashboard` dédiée avec des statistiques (KPIs) en temps réel.
 ✅ **Synthèse Automatique des Alertes** : Un widget sur le Dashboard remonte automatiquement les urgences absolues (interventions critiques en retard) sans même avoir à parler à l'IA.
 ✅ **Visualisation Graphique (Recharts)** : Le Chatbot ET le Dashboard génèrent de vrais graphiques interactifs (camemberts, bar charts) propulsés par la librairie professionnelle `recharts`.
-✅ **Citations des Sources** : Sous chaque réponse, un bouton permet d'afficher les identifiants exacts de la base MongoDB ayant permis à l'IA de répondre.
+✅ **Citations des Sources Vulgarisées** : Sous chaque réponse, un bouton permet d'afficher les outils appelés par l'IA de manière lisible et claire.
+✅ **Rendu Markdown Natif** : Les réponses de l'IA (tableaux, listes, code) sont formatées nativement via `react-markdown` pour une lisibilité parfaite.
+✅ **Cascade LLM (Fallback)** : Système de secours automatique. Si le modèle d'IA principal (Llama 3.3) est surchargé, le backend bascule de façon transparente vers des modèles de secours (Nemotron, Gemma, Gemini) sans jamais couper la réponse.
 ✅ **Suggestions Automatiques** : L'IA suggère d'elle-même des actions (ex: "Contactez le prestataire") via son prompt système.
 ✅ **Historique (Stateful)** : L'IA se souvient du contexte de la conversation en cours (grâce à `MemorySaver`).
 ✅ **Logging & Déploiement** : Backend tracé via un logger interne et architecture Dockerisée.

@@ -58,8 +58,17 @@ _google_api_key = os.getenv("GOOGLE_API_KEY")
 if not _openrouter_api_key and not _google_api_key:
     logger.warning("No API keys found. The agent will fail at runtime.")
 
-# Primary LLM: OpenRouter (Nemotron Free)
+# Primary LLM: OpenRouter (Llama 3.3 70B Free - Smartest but rate limited)
 primary_llm = ChatOpenAI(
+    model="meta-llama/llama-3.3-70b-instruct:free",
+    api_key=_openrouter_api_key or "sk-or-dummy",
+    base_url="https://openrouter.ai/api/v1",
+    max_tokens=4096,
+    max_retries=0,
+)
+
+# Fallback 1: OpenRouter (Nemotron Free - Stable)
+fallback_nemotron = ChatOpenAI(
     model="nvidia/nemotron-3-nano-30b-a3b:free",
     api_key=_openrouter_api_key or "sk-or-dummy",
     base_url="https://openrouter.ai/api/v1",
@@ -67,8 +76,17 @@ primary_llm = ChatOpenAI(
     max_retries=0,
 )
 
-# Fallback LLM: Google Native (Gemini 2.5 Flash Lite)
-fallback_llm = ChatGoogleGenerativeAI(
+# Fallback 2: OpenRouter (Gemma 2 9B Free - Extremely stable)
+fallback_gemma = ChatOpenAI(
+    model="google/gemma-2-9b-it:free",
+    api_key=_openrouter_api_key or "sk-or-dummy",
+    base_url="https://openrouter.ai/api/v1",
+    max_tokens=4096,
+    max_retries=0,
+)
+
+# Fallback 3: Google Native (Gemini 2.5 Flash Lite)
+fallback_google = ChatGoogleGenerativeAI(
     model="gemini-2.5-flash-lite",
     google_api_key=_google_api_key or "dummy",
     max_output_tokens=4096,
@@ -76,7 +94,7 @@ fallback_llm = ChatGoogleGenerativeAI(
 )
 
 # Bind fallback mechanism
-llm = primary_llm.with_fallbacks([fallback_llm])
+llm = primary_llm.with_fallbacks([fallback_nemotron, fallback_gemma, fallback_google])
 
 # ── Agent ────────────────────────────────────────────────────────────────────
 
